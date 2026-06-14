@@ -1,0 +1,123 @@
+version: "3.9"
+
+services:
+    app:
+        build:
+            context: .
+            dockerfile: docker/php/Dockerfile
+        container_name: matrix_app
+        restart: unless-stopped
+        working_dir: /var/www
+        volumes:
+            - ./:/var/www
+            - ./docker/php/php.ini:/usr/local/etc/php/conf.d/custom.ini
+        depends_on:
+            - postgres
+            - redis
+        networks:
+            - matrix_network
+        healthcheck:
+            test: ["CMD", "php", "-v"]
+            interval: 30s
+            timeout: 10s
+            retries: 3
+
+    nginx:
+        image: nginx:1.27-alpine
+        container_name: matrix_nginx
+        restart: unless-stopped
+        ports:
+            - "8080:80"
+        volumes:
+            - ./:/var/www
+            - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
+        depends_on:
+            - app
+        networks:
+            - matrix_network
+        healthcheck:
+            test: ["CMD-SHELL", "wget -qO- http://localhost || exit 1"]
+            interval: 30s
+            timeout: 10s
+            retries: 3
+
+    postgres:
+        image: postgres:18
+        container_name: matrix_postgres
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: matrix
+            POSTGRES_USER: matrix_user
+            POSTGRES_PASSWORD: matrix_password
+        ports:
+            - "5532:5532"
+        volumes:
+            - postgres_data:/var/lib/postgresql/data
+            - ./docker/postgres/postgres.conf:/etc/postgresql/postgresql.conf
+            - ./docker/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf
+        command: >
+            postgres
+            -c config_file=/etc/postgresql/postgresql.conf
+            -c hba_file=/etc/postgresql/pg_hba.conf
+        networks:
+            - matrix_network
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U matrix_user -d matrix"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+    redis:
+        image: redis:7-alpine
+        container_name: matrix_redis
+        restart: unless-stopped
+        ports:
+            - "6479:6479"
+        networks:
+            - matrix_network
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+    queue:
+        build:
+            context: .
+            dockerfile: docker/php/Dockerfile
+        container_name: matrix_queue
+        restart: unless-stopped
+        working_dir: /var/www
+        volumes:
+            - ./:/var/www
+            - ./docker/php/php.ini:/usr/local/etc/php/conf.d/custom.ini
+        depends_on:
+            - app
+            - redis
+            - postgres
+        command: php artisan queue:work --verbose --tries=3 --timeout=90
+        networks:
+            - matrix_network
+
+    scheduler:
+        build:
+            context: .
+            dockerfile: docker/php/Dockerfile
+        container_name: matrix_scheduler
+        restart: unless-stopped
+        working_dir: /var/www
+        volumes:
+            - ./:/var/www
+            - ./docker/php/php.ini:/usr/local/etc/php/conf.d/custom.ini
+        depends_on:
+            - app
+        command: sh -c "while true; do php artisan schedule:run --verbose --no-interaction; sleep 60; done"
+        networks:
+            - matrix_network
+
+volumes:
+    postgres_data:
+
+networks:
+    matrix_network:
+        driver: bridge
