@@ -1,19 +1,14 @@
 <?php
 
-use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CategoryController;
-use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LessonController;
 use App\Http\Controllers\QuestionController;
 use App\Http\Controllers\SelectOptionController;
-use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TextAnswerController;
 use App\Http\Controllers\UserAnswerController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserLessonsController;
-use App\Models\Ticket;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Route::get('/user', function (Request $request) {
@@ -21,7 +16,9 @@ use Illuminate\Support\Facades\Route;
 // })->middleware('auth:sanctum');
 
 
-
+Route::group([], function (){
+    Route::post('/register', [AuthController::class, 'register']);
+});
 
 Route::middleware('auth:sanctum')->group(function(){
     Route::apiResource('category',CategoryController::class);
