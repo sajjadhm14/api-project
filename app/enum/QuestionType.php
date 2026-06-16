@@ -2,8 +2,8 @@
 
 namespace App\enum;
 
-enum QuestionType : int
+enum QuestionType : string
 {
-    case TEXT = 0 ;
-    case SELECT = 1 ;
+    case TEXT = 'Text' ;
+    case SELECT = 'SELECT' ;
 }
